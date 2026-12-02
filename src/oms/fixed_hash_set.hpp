@@ -81,7 +81,7 @@ private:
 // FNV-1a over the bytes of a text id, one byte at a time (the way FNV is meant to be fed).
 // The Kalshi gateway uses it to turn a trade id string into a 64-bit fill_id.
 inline uint64_t hash_string(const char* data, size_t length){
-    uint64_t hash = 1469598103934665603ULL;
+    uint64_t hash = 14695981039346656037ULL;
     for(size_t i = 0; i < length; i++){
         hash ^= static_cast<unsigned char>(data[i]);
         hash *= 1099511628211ULL;

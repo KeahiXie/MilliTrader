@@ -63,7 +63,7 @@ int OrderManager::unknown_count() const{
 }
 
 uint64_t OrderManager::state_hash() const{
-    uint64_t hash = 1469598103934665603ULL;
+    uint64_t hash = 14695981039346656037ULL;
     auto mix = [&hash](uint64_t value){
         hash ^= value;
         hash *= 1099511628211ULL;

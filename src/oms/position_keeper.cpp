@@ -63,7 +63,7 @@ namespace mt{
     }
 
     uint64_t PositionKeeper::state_hash() const {
-        uint64_t hash = 1469598103934665603ULL;
+        uint64_t hash = 14695981039346656037ULL;
         auto mix = [&hash](uint64_t value) { hash ^= value; hash *= 1099511628211ULL; };
         for (const Position& p : positions_) {
             mix(static_cast<uint64_t>(p.qty));
