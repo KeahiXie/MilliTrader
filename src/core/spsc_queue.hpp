@@ -24,40 +24,40 @@ public:
 
     // producer thread only
     bool try_push(const T& plate) {
-        const std::size_t t = tail.load(std::memory_order_relaxed);   // my own counter: only I write it
-        const std::size_t h = head.load(std::memory_order_acquire);   // hear "slot free"
-        if (t - h == n) {
+        const std::size_t w = next_write_index.load(std::memory_order_relaxed);   // my own counter: only I write it
+        const std::size_t r = next_read_index.load(std::memory_order_acquire);    // hear "slot free"
+        if (w - r == n) {
             return false;
         }
         else {
-            shelf[t % n] = plate;
-            tail.store(t + 1, std::memory_order_release);
+            shelf[w % n] = plate;
+            next_write_index.store(w + 1, std::memory_order_release);
             return true;
         }
     }
     bool try_push(T&& plate) {
-        const std::size_t t = tail.load(std::memory_order_relaxed);   // my own counter: only I write it
-        const std::size_t h = head.load(std::memory_order_acquire);   // hear "slot free"
-        if (t - h == n) {
+        const std::size_t w = next_write_index.load(std::memory_order_relaxed);   // my own counter: only I write it
+        const std::size_t r = next_read_index.load(std::memory_order_acquire);    // hear "slot free"
+        if (w - r == n) {
             return false;
         }
         else {
-            shelf[t % n] = std::move(plate);
-            tail.store(t + 1, std::memory_order_release);
+            shelf[w % n] = std::move(plate);
+            next_write_index.store(w + 1, std::memory_order_release);
             return true;
         }
     }
 
     // consumer thread only
     bool try_pop(T& plate) {
-        const std::size_t h = head.load(std::memory_order_relaxed);   // my own counter: only I write it
-        const std::size_t t = tail.load(std::memory_order_acquire);   // hear "plate ready"
-        if (t - h == 0) {
+        const std::size_t r = next_read_index.load(std::memory_order_relaxed);    // my own counter: only I write it
+        const std::size_t w = next_write_index.load(std::memory_order_acquire);   // hear "plate ready"
+        if (w - r == 0) {
             return false; //empty
         }
         else {
-            plate = std::move(shelf[h % n]);
-            head.store(h + 1, std::memory_order_release); // one slot is free
+            plate = std::move(shelf[r % n]);
+            next_read_index.store(r + 1, std::memory_order_release); // one slot is free
             return true;
         }
     }
@@ -66,9 +66,9 @@ public:
 
     // roughly how many plates are on the shelf (the other thread may be mid-push or mid-pop). stats only.
     std::size_t size_approx() const {
-        const std::size_t h = head.load(std::memory_order_acquire);   // read head first: tail is never behind it,
-        const std::size_t t = tail.load(std::memory_order_acquire);   // so t - h can't wrap around
-        return t - h;
+        const std::size_t r = next_read_index.load(std::memory_order_acquire);    // read the read side first: the write side is never behind it,
+        const std::size_t w = next_write_index.load(std::memory_order_acquire);   // so w - r can't wrap around
+        return w - r;
     }
 
 private:
@@ -84,8 +84,9 @@ private:
 
     const std::size_t n;
     std::unique_ptr<T[]> shelf;
-    std::atomic<std::size_t> head = 0;       // next ticket to take
-    std::atomic<std::size_t> tail = 0;       // next ticket to hand out
+    // both only count up; % n turns them into a slot number
+    std::atomic<std::size_t> next_read_index = 0;    // consumer owns: next slot to read
+    std::atomic<std::size_t> next_write_index = 0;   // producer owns: next slot to write
 };
 
 }  // namespace mt
